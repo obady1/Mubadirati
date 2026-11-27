@@ -1,0 +1,243 @@
+{
+  "info": {
+    "name": "Mubadirati API",
+    "_postman_id": "mubadirati-collection-v1",
+    "description": "مجموعة API لمنصة مبادرتي — منصة عربية مستقلة للتطوّع والمبادرات.\n\nاستخدم المتغير {{base_url}} = http://localhost:3000 و {{token}} (يُضبط تلقائياً بعد تسجيل الدخول).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:3000", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "opp_id", "value": "", "type": "string" },
+    { "key": "app_id", "value": "", "type": "string" }
+  ],
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      { "key": "key", "value": "Cookie", "type": "string" },
+      { "key": "value", "value": "mubadirati_token={{token}}", "type": "string" },
+      { "key": "in", "value": "header", "type": "string" }
+    ]
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register — Volunteer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"متطوّع جديد\",\n  \"email\": \"new.volunteer@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"+966500000099\",\n  \"city\": \"الرياض\",\n  \"role\": \"VOLUNTEER\"\n}"
+            }
+          },
+          "event": [
+            { "listen": "test", "script": { "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));", "const json = pm.response.json();", "if (json.user) { pm.collectionVariables.set('token', ''); }"], "type": "text/javascript" } }
+          ]
+        },
+        {
+          "name": "Register — Organization",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"مدير المؤسسة\",\n  \"email\": \"new.org@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"+966500000088\",\n  \"city\": \"جدة\",\n  \"role\": \"ORG_ADMIN\",\n  \"organizationName\": \"مؤسسة الخير الجديدة\",\n  \"organizationCity\": \"جدة\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            { "listen": "test", "script": { "exec": ["const cookie = pm.response.headers.get('Set-Cookie');", "if (cookie) {", "  const match = cookie.match(/mubadirati_token=([^;]+)/);", "  if (match) pm.collectionVariables.set('token', match[1]);", "}", "pm.test('Status 200', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@mubadirati.org\",\n  \"password\": \"admin12345\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Me",
+          "request": { "method": "GET", "url": "{{base_url}}/api/auth/me" }
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/auth/profile",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"الاسم المُحدّث\",\n  \"phone\": \"+966500000000\",\n  \"city\": \"الرياض\",\n  \"bio\": \"نبذة مُحدّثة\",\n  \"avatarUrl\": \"\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": { "method": "POST", "url": "{{base_url}}/api/auth/logout" }
+        }
+      ]
+    },
+    {
+      "name": "Opportunities",
+      "item": [
+        {
+          "name": "List (with filters)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/opportunities?q=&city=&categoryId=&isVirtual=&page=1&pageSize=12",
+              "host": ["{{base_url}}"], "path": ["api", "opportunities"],
+              "query": [
+                { "key": "q", "value": "" },
+                { "key": "city", "value": "" },
+                { "key": "categoryId", "value": "" },
+                { "key": "isVirtual", "value": "" },
+                { "key": "page", "value": "1" },
+                { "key": "pageSize", "value": "12" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get by ID",
+          "event": [{ "listen": "test", "script": { "exec": ["const json = pm.response.json();", "if (json.id) pm.collectionVariables.set('opp_id', json.id);"], "type": "text/javascript" } }],
+          "request": { "method": "GET", "url": "{{base_url}}/api/opportunities/{{opp_id}}" }
+        },
+        {
+          "name": "Create (ORG_ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/opportunities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"فرصة تطوّع جديدة\",\n  \"description\": \"وصف تفصيلي للفرصة التطوعية الجديدة، يتجاوز عشرة أحرف.\",\n  \"city\": \"الرياض\",\n  \"isVirtual\": false,\n  \"capacity\": 10,\n  \"status\": \"OPEN\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Update",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/opportunities/{{opp_id}}",
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"عنوان مُحدّث\",\n  \"status\": \"CLOSED\"\n}" }
+          }
+        },
+        {
+          "name": "Apply (VOLUNTEER)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/opportunities/{{opp_id}}/apply",
+            "body": { "mode": "raw", "raw": "{\n  \"message\": \"أرغب بالتطوّع لهذه الفرصة.\"\n}" }
+          }
+        },
+        {
+          "name": "Delete",
+          "request": { "method": "DELETE", "url": "{{base_url}}/api/opportunities/{{opp_id}}" }
+        }
+      ]
+    },
+    {
+      "name": "Applications",
+      "item": [
+        {
+          "name": "My Applications",
+          "request": { "method": "GET", "url": "{{base_url}}/api/applications?scope=mine" }
+        },
+        {
+          "name": "Received Applications (ORG)",
+          "request": { "method": "GET", "url": "{{base_url}}/api/applications?scope=received" }
+        },
+        {
+          "name": "Accept / Reject / Withdraw",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/applications/{{app_id}}",
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"ACCEPTED\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Organizations",
+      "item": [
+        { "name": "List", "request": { "method": "GET", "url": "{{base_url}}/api/organizations" } },
+        { "name": "Get by Slug", "request": { "method": "GET", "url": "{{base_url}}/api/organizations/nour-education" } }
+      ]
+    },
+    {
+      "name": "Initiatives",
+      "item": [
+        { "name": "List", "request": { "method": "GET", "url": "{{base_url}}/api/initiatives" } },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/initiatives",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"مبادرتي الجديدة\",\n  \"description\": \"وصف تفصيلي للمبادرة يتجاوز عشرة أحرف.\",\n  \"city\": \"جدة\",\n  \"isVirtual\": false,\n  \"capacity\": 20\n}"
+            }
+          }
+        },
+        { "name": "Join", "request": { "method": "POST", "url": "{{base_url}}/api/initiatives/{{opp_id}}/join" } }
+      ]
+    },
+    {
+      "name": "Categories",
+      "item": [
+        { "name": "List", "request": { "method": "GET", "url": "{{base_url}}/api/categories" } }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        { "name": "List", "request": { "method": "GET", "url": "{{base_url}}/api/notifications" } },
+        { "name": "Mark all read", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{base_url}}/api/notifications", "body": { "mode": "raw", "raw": "{ \"markAllRead\": true }" } } }
+      ]
+    },
+    {
+      "name": "Contact",
+      "item": [
+        {
+          "name": "Send message",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/contact",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"زائر\",\n  \"email\": \"visitor@example.com\",\n  \"subject\": \"استفسار\",\n  \"message\": \"مرحباً، أرغب بالاستفسار عن...\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin (ADMIN only)",
+      "item": [
+        { "name": "List users", "request": { "method": "GET", "url": "{{base_url}}/api/admin/users" } },
+        { "name": "Update user role/active", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{base_url}}/api/admin/users/{{app_id}}", "body": { "mode": "raw", "raw": "{ \"role\": \"ORG_ADMIN\", \"isActive\": true }" } } },
+        { "name": "List all opportunities", "request": { "method": "GET", "url": "{{base_url}}/api/admin/opportunities" } },
+        { "name": "Update opportunity status", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{base_url}}/api/admin/opportunities/{{opp_id}}", "body": { "mode": "raw", "raw": "{ \"status\": \"ARCHIVED\" }" } } },
+        { "name": "Delete opportunity", "request": { "method": "DELETE", "url": "{{base_url}}/api/admin/opportunities/{{opp_id}}" } },
+        { "name": "List organizations", "request": { "method": "GET", "url": "{{base_url}}/api/admin/organizations" } },
+        { "name": "Verify organization", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{base_url}}/api/admin/organizations/{{app_id}}", "body": { "mode": "raw", "raw": "{ \"verified\": true }" } } }
+      ]
+    }
+  ]
+}

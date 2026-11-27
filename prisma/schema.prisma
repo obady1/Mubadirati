@@ -1,0 +1,193 @@
+// =====================================================================
+//  Mubadirati (مبادرتي) — Prisma Schema
+//  Independent volunteer & initiatives platform.
+//  Provider: SQLite (dev/preview) — switch to "postgresql" for production
+//  by changing `provider` and DATABASE_URL. No model changes required.
+// =====================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------
+//  Enum-like constants (kept as String for SQLite portability):
+//   UserRole:        VOLUNTEER | ORG_ADMIN | ADMIN
+//   OppStatus:       DRAFT | OPEN | CLOSED | ARCHIVED
+//   AppStatus:       PENDING | ACCEPTED | REJECTED | WITHDRAWN
+//   InitiativeStatus:DRAFT | OPEN | CLOSED
+//   ParticipantStatus: PENDING | ACCEPTED | WITHDRAWN
+// ---------------------------------------------------------------------
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String
+  passwordHash  String
+  phone         String?
+  role          String   @default("VOLUNTEER") // VOLUNTEER | ORG_ADMIN | ADMIN
+  bio           String?
+  city          String?
+  avatarUrl     String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  organization  Organization?
+  opportunities Opportunity[]
+  applications  Application[]
+  initiatives   Initiative[]
+  participants  InitiativeParticipant[]
+  notifications Notification[]
+  contactMessages ContactMessage[]
+}
+
+model Organization {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  logoUrl     String?
+  website     String?
+  email       String?
+  phone       String?
+  city        String?
+  address     String?
+  verified    Boolean  @default(false)
+  ownerId     String   @unique
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  opportunities Opportunity[]
+}
+
+model Category {
+  id    String @id @default(cuid())
+  name  String
+  slug  String @unique
+  icon  String?
+
+  opportunities Opportunity[]
+  initiatives   Initiative[]
+}
+
+model Opportunity {
+  id             String   @id @default(cuid())
+  title          String
+  description    String
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ownerId        String
+  owner          User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  categoryId     String?
+  category       Category? @relation(fields: [categoryId], references: [id])
+  location       String?
+  city           String?
+  isVirtual      Boolean  @default(false)
+  startDate      DateTime?
+  endDate        DateTime?
+  skillsNeeded   String?
+  capacity       Int      @default(0)
+  imageUrl       String?
+  status         String   @default("OPEN") // DRAFT | OPEN | CLOSED | ARCHIVED
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  applications Application[]
+}
+
+model Application {
+  id            String   @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status        String   @default("PENDING") // PENDING | ACCEPTED | REJECTED | WITHDRAWN
+  message       String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([opportunityId, userId])
+}
+
+model Initiative {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id])
+  location    String?
+  city        String?
+  isVirtual   Boolean  @default(false)
+  startDate   DateTime?
+  endDate     DateTime?
+  capacity    Int      @default(0)
+  imageUrl    String?
+  status      String   @default("OPEN") // DRAFT | OPEN | CLOSED
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  participants InitiativeParticipant[]
+}
+
+model InitiativeParticipant {
+  id           String   @id @default(cuid())
+  initiativeId String
+  initiative   Initiative @relation(fields: [initiativeId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status       String   @default("PENDING") // PENDING | ACCEPTED | WITHDRAWN
+  createdAt    DateTime @default(now())
+
+  @@unique([initiativeId, userId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String // APPLICATION_RECEIVED | APPLICATION_STATUS | INITIATIVE_JOINED | SYSTEM
+  title     String
+  body      String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  subject   String
+  message   String
+  handledBy String?
+  handledByUser User? @relation(fields: [handledBy], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model FaqEntry {
+  id        String   @id @default(cuid())
+  question  String
+  answer    String
+  category  String   @default("general")
+  order     Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  meta      String?
+  createdAt DateTime @default(now())
+}
