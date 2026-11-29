@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Search, HandHeart, Users, Building2, Sprout, ArrowLeft, Globe, ShieldCheck, Sparkles } from "lucide-react";
 import { db } from "@/lib/db";
+import { SmartImage } from "@/components/ui/smart-image";
 
 async function getStats() {
   const [opportunities, organizations, initiatives, users] = await Promise.all([
@@ -40,7 +41,7 @@ export default async function HomePage() {
         {/* Hero */}
         <section className="bg-hero-mubadirati text-white">
           <div className="container mx-auto px-4 py-16 md:py-24">
-            <div className="max-w-2xl bg-white/95 backdrop-blur rounded-2xl shadow-2xl p-6 md:p-8">
+            <div className="max-w-2xl bg-white/95 backdrop-blur rounded-2xl shadow-2xl p-6 md:p-8 text-foreground">
               <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary mb-4">
                 <Sparkles className="h-3 w-3" />
                 منصة عربية مستقلة بالكامل
@@ -131,7 +132,7 @@ export default async function HomePage() {
               <div className="relative">
                 <div className="aspect-[4/3] rounded-2xl overflow-hidden shadow-xl">
                   <img
-                    src="https://images.unsplash.com/photo-1559027615-cd4628902dc4?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80"
+                    src="/images/hero-volunteers.jpg"
                     alt="متطوعون يعملون معاً"
                     className="w-full h-full object-cover"
                   />
@@ -314,7 +315,7 @@ function OpportunityCard({
       <Card className="overflow-hidden h-full hover:shadow-lg transition-shadow">
         <div className="aspect-[16/9] bg-secondary overflow-hidden">
           {imageUrl ? (
-            <img src={imageUrl} alt={title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+            <SmartImage src={imageUrl} alt={title} category="opportunity" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
           ) : (
             <div className="w-full h-full flex items-center justify-center bg-primary/5 text-primary/40">
               <HandHeart className="h-10 w-10" />

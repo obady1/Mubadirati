@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Building2, MapPin, Globe, Mail, Phone, HandHeart, CheckCircle2, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { SmartImage } from "@/components/ui/smart-image";
 
 export default async function OrganizationPage({
   params,
@@ -91,7 +92,7 @@ export default async function OrganizationPage({
                         <Card className="overflow-hidden h-full hover:shadow-lg transition-shadow">
                           <div className="aspect-[16/9] bg-secondary overflow-hidden">
                             {opp.imageUrl ? (
-                              <img src={opp.imageUrl} alt={opp.title} className="w-full h-full object-cover" />
+                              <SmartImage src={opp.imageUrl} alt={opp.title} category="opportunity" className="w-full h-full object-cover" />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center bg-primary/5 text-primary/40">
                                 <HandHeart className="h-10 w-10" />

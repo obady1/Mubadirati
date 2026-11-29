@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { CalendarDays, MapPin, Users, Clock, Building2, Globe, CheckCircle2 } from "lucide-react";
 import { ApplyButton } from "@/components/opportunities/apply-button";
 import Link from "next/link";
+import { SmartImage } from "@/components/ui/smart-image";
 
 export default async function OpportunityDetailPage({
   params,
@@ -35,7 +36,7 @@ export default async function OpportunityDetailPage({
         {/* Header banner */}
         <div className="relative h-48 md:h-64 bg-secondary overflow-hidden">
           {opp.imageUrl ? (
-            <img src={opp.imageUrl} alt={opp.title} className="w-full h-full object-cover" />
+            <SmartImage src={opp.imageUrl} alt={opp.title} category="opportunity" className="w-full h-full object-cover" />
           ) : (
             <div className="w-full h-full bg-gradient-to-l from-primary/30 to-primary/5" />
           )}

@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { SmartImage } from "@/components/ui/smart-image";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -199,7 +200,7 @@ function OpportunityCard({ opp }: { opp: Opportunity }) {
       <Card className="overflow-hidden h-full hover:shadow-lg transition-shadow">
         <div className="aspect-[16/9] bg-secondary overflow-hidden">
           {opp.imageUrl ? (
-            <img src={opp.imageUrl} alt={opp.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+            <SmartImage src={opp.imageUrl} alt={opp.title} category="opportunity" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
           ) : (
             <div className="w-full h-full flex items-center justify-center bg-primary/5 text-primary/40">
               <HandHeart className="h-10 w-10" />

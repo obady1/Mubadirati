@@ -46,7 +46,7 @@ export function SmartImage({
 }: SmartImageProps) {
   // Derive the initial src + fallback purely from props (no setState in
   // effect). The `failed` flag is the only stateful piece, and it resets
-  60    // automatically when the source changes via a keyed effect below.
+  // automatically when the source changes via a keyed effect below.
   const { src: initialSrc, fallback } = useMemo(
     () => resolveImageWithFallback(src, category),
     [src, category]
