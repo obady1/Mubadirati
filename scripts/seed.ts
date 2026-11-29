@@ -174,7 +174,7 @@ async function main() {
       isVirtual: false,
       skillsNeeded: "إتقان اللغة العربية، صبر، قدرة على التواصل مع الأطفال",
       capacity: 10,
-      imageUrl: "https://images.unsplash.com/photo-1503676262397-0a83c3a4d1b4?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+      imageUrl: "/images/opp-arabic-teaching.jpg",
       status: "OPEN",
     },
     {
@@ -187,7 +187,7 @@ async function main() {
       isVirtual: true,
       skillsNeeded: "Adobe Illustrator, Photoshop، خبرة سابقة في التصميم التوعوي",
       capacity: 2,
-      imageUrl: "https://images.unsplash.com/photo-1626785774573-4b799315345d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+      imageUrl: "/images/opp-graphic-designer.jpg",
       status: "OPEN",
     },
     {
@@ -201,7 +201,7 @@ async function main() {
       isVirtual: false,
       startDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       capacity: 50,
-      imageUrl: "https://images.unsplash.com/photo-1611273426858-450d8e3c9fce?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+      imageUrl: "/images/opp-beach-cleanup.jpg",
       status: "OPEN",
     },
     {
@@ -215,7 +215,7 @@ async function main() {
       isVirtual: false,
       startDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
       capacity: 20,
-      imageUrl: "https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+      imageUrl: "/images/opp-food-distribution.jpg",
       status: "OPEN",
     },
     {
@@ -229,7 +229,7 @@ async function main() {
       isVirtual: false,
       skillsNeeded: "إتقان مهارات الحاسب الآلي، قدرة على التدريس",
       capacity: 5,
-      imageUrl: "https://images.unsplash.com/photo-1531482615713-2afd69097998?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+      imageUrl: "/images/opp-digital-skills.jpg",
       status: "OPEN",
     },
     {
@@ -243,7 +243,7 @@ async function main() {
       isVirtual: false,
       skillsNeeded: "الصبر، حس الاستماع، القدرة على بناء علاقات",
       capacity: 8,
-      imageUrl: "https://images.unsplash.com/photo-1559757175-08c8e6c3a3a6?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+      imageUrl: "/images/opp-elderly-care.jpg",
       status: "OPEN",
     },
   ];
@@ -271,7 +271,7 @@ async function main() {
         city: "جدة",
         isVirtual: false,
         capacity: 15,
-        imageUrl: "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+        imageUrl: "/images/init-books-library.jpg",
         status: "OPEN",
       },
     });
