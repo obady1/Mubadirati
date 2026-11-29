@@ -4,6 +4,7 @@ import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/components/providers/auth-provider";
+import { AssistantWidget } from "@/components/assistant/assistant-widget";
 
 const ibmArabic = IBM_Plex_Sans_Arabic({
   variable: "--font-ibm-arabic",
@@ -49,7 +50,11 @@ export default function RootLayout({
       <body
         className={`${ibmArabic.variable} antialiased bg-background text-foreground min-h-screen flex flex-col`}
       >
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          {children}
+          {/* Mubadirati Assistant — native floating chat, lazy-mounted */}
+          <AssistantWidget />
+        </AuthProvider>
         <Toaster />
         <SonnerToaster position="top-center" richColors />
       </body>
