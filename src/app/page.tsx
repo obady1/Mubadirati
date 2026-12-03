@@ -116,10 +116,6 @@ export default async function HomePage() {
                   للزوار إطلاق مبادراتهم الخاصة؛ كل ذلك من مكان واحد، ومنصة تملكها
                   أنت بالكامل وتتحكم بها.
                 </p>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <Feature title="مستقلة بالكامل" desc="لا تعتمد على أي موقع خارجي أو خادمات أجنبية." icon={<ShieldCheck className="h-5 w-5" />} />
-                  <Feature title="مفتوحة المصدر" desc="كود نظيف وقابل للنشر على أي بنية تحتية تملكها." icon={<Globe className="h-5 w-5" />} />
-                </div>
                 <div className="mt-6 flex flex-wrap gap-3">
                   <Button asChild>
                     <Link href="/register">انضم كمؤسسة</Link>
