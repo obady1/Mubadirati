@@ -2,7 +2,6 @@
 //  Mubadirati (مبادرتي) — Prisma Schema
 //  Independent volunteer & initiatives platform.
 //  Provider: SQLite (dev/preview) — switch to "postgresql" for production
-//  by changing `provider` and DATABASE_URL. No model changes required.
 // =====================================================================
 
 generator client {
@@ -14,35 +13,32 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ---------------------------------------------------------------------
-//  Enum-like constants (kept as String for SQLite portability):
-//   UserRole:        VOLUNTEER | ORG_ADMIN | ADMIN
-//   OppStatus:       DRAFT | OPEN | CLOSED | ARCHIVED
-//   AppStatus:       PENDING | ACCEPTED | REJECTED | WITHDRAWN
-//   InitiativeStatus:DRAFT | OPEN | CLOSED
-//   ParticipantStatus: PENDING | ACCEPTED | WITHDRAWN
-// ---------------------------------------------------------------------
-
 model User {
   id            String   @id @default(cuid())
   email         String   @unique
   name          String
   passwordHash  String
   phone         String?
-  role          String   @default("VOLUNTEER") // VOLUNTEER | ORG_ADMIN | ADMIN
+  role          String   @default("VOLUNTEER") // VOLUNTEER | ORG_ADMIN | ADMIN | SUPER_ADMIN
   bio           String?
   city          String?
+  district      String?
   avatarUrl     String?
+  avatarTitle   String?
+  avatarCaption String?
+  verificationStatus String @default("NONE")
+  verifiedAt    DateTime?
   isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
-
   organization  Organization?
   opportunities Opportunity[]
   applications  Application[]
   initiatives   Initiative[]
   participants  InitiativeParticipant[]
   notifications Notification[]
+  notificationRecipients NotificationRecipient[]
+  sentNotifications Notification[] @relation("NotificationSender")
   contactMessages ContactMessage[]
 }
 
@@ -52,17 +48,23 @@ model Organization {
   slug        String   @unique
   description String?
   logoUrl     String?
+  logoTitle   String?
+  logoCaption String?
   website     String?
   email       String?
   phone       String?
   city        String?
+  district    String?
   address     String?
   verified    Boolean  @default(false)
+  verificationStatus String @default("NONE")
+  verifiedAt  DateTime?
+  verifiedById String?
+  searchText  String?
   ownerId     String   @unique
   owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-
   opportunities Opportunity[]
 }
 
@@ -71,7 +73,6 @@ model Category {
   name  String
   slug  String @unique
   icon  String?
-
   opportunities Opportunity[]
   initiatives   Initiative[]
 }
@@ -88,16 +89,19 @@ model Opportunity {
   category       Category? @relation(fields: [categoryId], references: [id])
   location       String?
   city           String?
+  district       String?
   isVirtual      Boolean  @default(false)
   startDate      DateTime?
   endDate        DateTime?
   skillsNeeded   String?
   capacity       Int      @default(0)
   imageUrl       String?
-  status         String   @default("OPEN") // DRAFT | OPEN | CLOSED | ARCHIVED
+  imageTitle     String?
+  imageCaption   String?
+  searchText     String?
+  status         String   @default("OPEN")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
-
   applications Application[]
 }
 
@@ -107,11 +111,10 @@ model Application {
   opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
   userId        String
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  status        String   @default("PENDING") // PENDING | ACCEPTED | REJECTED | WITHDRAWN
+  status        String   @default("PENDING")
   message       String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
-
   @@unique([opportunityId, userId])
 }
 
@@ -125,15 +128,18 @@ model Initiative {
   category    Category? @relation(fields: [categoryId], references: [id])
   location    String?
   city        String?
+  district    String?
   isVirtual   Boolean  @default(false)
   startDate   DateTime?
   endDate     DateTime?
   capacity    Int      @default(0)
   imageUrl    String?
-  status      String   @default("OPEN") // DRAFT | OPEN | CLOSED
+  imageTitle  String?
+  imageCaption String?
+  searchText  String?
+  status      String   @default("OPEN")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-
   participants InitiativeParticipant[]
 }
 
@@ -143,22 +149,39 @@ model InitiativeParticipant {
   initiative   Initiative @relation(fields: [initiativeId], references: [id], onDelete: Cascade)
   userId       String
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  status       String   @default("PENDING") // PENDING | ACCEPTED | WITHDRAWN
+  status       String   @default("PENDING")
   createdAt    DateTime @default(now())
-
   @@unique([initiativeId, userId])
 }
 
 model Notification {
   id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type      String // APPLICATION_RECEIVED | APPLICATION_STATUS | INITIATIVE_JOINED | SYSTEM
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sentById  String?
+  sentBy    User?    @relation("NotificationSender", fields: [sentById], references: [id], onDelete: SetNull)
+  type      String
   title     String
   body      String
   link      String?
+  targetAudience      String  @default("ALL")
+  targetGovernorate   String?
   isRead    Boolean  @default(false)
   createdAt DateTime @default(now())
+  recipients NotificationRecipient[]
+}
+
+model NotificationRecipient {
+  id             String   @id @default(cuid())
+  notificationId String
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isRead         Boolean  @default(false)
+  readAt         DateTime?
+  createdAt      DateTime @default(now())
+  @@unique([notificationId, userId])
+  @@index([userId, isRead])
 }
 
 model ContactMessage {
@@ -190,4 +213,84 @@ model AuditLog {
   entityId  String?
   meta      String?
   createdAt DateTime @default(now())
+}
+
+model VerificationRequest {
+  id              String   @id @default(cuid())
+  entityType      String
+  entityId        String
+  status          String   @default("PENDING")
+  payload         String
+  rejectionReason String?
+  rejectionCode   String?
+  infoMessage     String?
+  submittedById   String
+  reviewedById    String?
+  reviewedAt      DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  history         VerificationHistory[]
+  @@index([entityType, entityId, status])
+}
+
+model VerificationHistory {
+  id          String   @id @default(cuid())
+  requestId   String
+  request     VerificationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  actorId     String?
+  fromStatus  String?
+  toStatus    String
+  code        String?
+  note        String?
+  createdAt   DateTime @default(now())
+  @@index([requestId])
+}
+
+model Upload {
+  id        String   @id @default(cuid())
+  url       String
+  title     String?
+  userId    String
+  entity    String   @default("general")
+  bytes     Int?
+  width     Int?
+  height    Int?
+  createdAt DateTime @default(now())
+  @@index([userId])
+}
+
+model SiteSettings {
+  id              String   @id @default("default")
+  siteName        String   @default("مبادرتي")
+  browserTitle    String   @default("مبادرتي — منصة التطوّع والمبادرات")
+  description     String   @default("منصة عربية للتطوّع والمبادرات المجتمعية")
+  faviconUrl      String?
+  faviconSizes    String?
+  ogImageUrl      String?
+  ogImageTitle    String?
+  socialTwitter   String?
+  socialFacebook  String?
+  socialInstagram String?
+  socialTelegram  String?
+  maintenanceMode Boolean  @default(false)
+  maintenanceMsg  String?
+  updatedAt       DateTime @updatedAt
+}
+
+model Banner {
+  id          String    @id @default(cuid())
+  imageUrl    String
+  imageTitle  String?
+  title       String?
+  subtitle    String?
+  linkUrl     String?
+  linkLabel   String?
+  position    String    @default("home_hero")
+  sortOrder   Int       @default(0)
+  startDate   DateTime?
+  endDate     DateTime?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  @@index([position, isActive, sortOrder])
 }
