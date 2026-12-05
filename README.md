@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/logo.svg" alt="Mubadirati logo" width="64" height="64" />
+  <img src="public/logo." alt="Mubadirati logo" width="64" height="64" />
 </p>
 
 <h1 align="center">Mubadirati — مبادرتي</h1>
