@@ -9,6 +9,8 @@ const ProfileSchema = z.object({
   city: z.string().nullable().optional(),
   bio: z.string().nullable().optional(),
   avatarUrl: z.string().nullable().optional(),
+  avatarTitle: z.string().max(80).nullable().optional(),
+  avatarCaption: z.string().max(200).nullable().optional(),
 });
 
 export async function PATCH(req: NextRequest) {
@@ -35,6 +37,8 @@ export async function PATCH(req: NextRequest) {
       ...(d.city !== undefined && { city: d.city }),
       ...(d.bio !== undefined && { bio: d.bio }),
       ...(d.avatarUrl !== undefined && { avatarUrl: d.avatarUrl }),
+      ...(d.avatarTitle !== undefined && { avatarTitle: d.avatarTitle }),
+      ...(d.avatarCaption !== undefined && { avatarCaption: d.avatarCaption }),
     },
     include: { organization: true },
   });
@@ -49,6 +53,8 @@ export async function PATCH(req: NextRequest) {
       city: updated.city,
       bio: updated.bio,
       avatarUrl: updated.avatarUrl,
+      avatarTitle: updated.avatarTitle,
+      avatarCaption: updated.avatarCaption,
       organization: updated.organization
         ? {
             id: updated.organization.id,

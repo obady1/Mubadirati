@@ -16,11 +16,13 @@ export async function GET() {
       city: user.city,
       bio: user.bio,
       avatarUrl: user.avatarUrl,
+      verificationStatus: user.verificationStatus,
       organization: user.organization
         ? {
             id: user.organization.id,
             name: user.organization.name,
             slug: user.organization.slug,
+            verificationStatus: user.organization.verificationStatus,
           }
         : null,
     },

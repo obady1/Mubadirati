@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { consumeRateLimit } from "@/lib/assistant/security";
 import { z } from "zod";
 
 const Schema = z.object({
@@ -10,7 +11,21 @@ const Schema = z.object({
   message: z.string().min(5),
 });
 
+function getClientIp(req: NextRequest): string {
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) return xff.split(",")[0].trim();
+  return req.headers.get("x-real-ip") || "unknown";
+}
+
 export async function POST(req: NextRequest) {
+  // Rate limit per IP to prevent contact-form spam/abuse.
+  const rl = consumeRateLimit(`contact:${getClientIp(req)}`);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: "محاولات كثيرة جداً، حاول بعد دقيقة" },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
   const body = await req.json();
   const parsed = Schema.safeParse(body);
   if (!parsed.success) {
