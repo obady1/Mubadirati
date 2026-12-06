@@ -2,6 +2,7 @@
 //  Mubadirati (مبادرتي) — Prisma Schema
 //  Independent volunteer & initiatives platform.
 //  Provider: SQLite (dev/preview) — switch to "postgresql" for production
+//  by changing `provider` and DATABASE_URL. No model changes required.
 // =====================================================================
 
 generator client {
@@ -13,24 +14,34 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ---------------------------------------------------------------------
+//  Enum-like constants (kept as String for SQLite portability):
+//   UserRole:        VOLUNTEER | ORG_ADMIN | ADMIN
+//   OppStatus:       DRAFT | OPEN | CLOSED | ARCHIVED
+//   AppStatus:       PENDING | ACCEPTED | REJECTED | WITHDRAWN
+//   InitiativeStatus:DRAFT | OPEN | CLOSED
+//   ParticipantStatus: PENDING | ACCEPTED | WITHDRAWN
+// ---------------------------------------------------------------------
+
 model User {
   id            String   @id @default(cuid())
   email         String   @unique
   name          String
   passwordHash  String
   phone         String?
-  role          String   @default("VOLUNTEER") // VOLUNTEER | ORG_ADMIN | ADMIN | SUPER_ADMIN
+  role          String   @default("VOLUNTEER") // VOLUNTEER | ORG_ADMIN | ADMIN
   bio           String?
-  city          String?
-  district      String?
+  city          String?   // governorate name (Yemen)
+  district      String?   // district name within the governorate
   avatarUrl     String?
-  avatarTitle   String?
-  avatarCaption String?
-  verificationStatus String @default("NONE")
+  avatarTitle   String?   // alt text for the avatar
+  avatarCaption String?   // optional caption
+  verificationStatus String @default("NONE") // NONE | PENDING | APPROVED | REJECTED | NEEDS_INFO | REVOKED
   verifiedAt    DateTime?
   isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+
   organization  Organization?
   opportunities Opportunity[]
   applications  Application[]
@@ -48,23 +59,24 @@ model Organization {
   slug        String   @unique
   description String?
   logoUrl     String?
-  logoTitle   String?
-  logoCaption String?
+  logoTitle   String?   // alt text for the logo
+  logoCaption String?   // optional caption shown under the logo
   website     String?
   email       String?
   phone       String?
-  city        String?
-  district    String?
+  city        String?   // governorate name (Yemen)
+  district    String?   // district name within the governorate
   address     String?
   verified    Boolean  @default(false)
-  verificationStatus String @default("NONE")
+  verificationStatus String @default("NONE") // NONE | PENDING | APPROVED | REJECTED | NEEDS_INFO | REVOKED
   verifiedAt  DateTime?
   verifiedById String?
-  searchText  String?
+  searchText  String?   // normalized lowercase text used by search
   ownerId     String   @unique
   owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
   opportunities Opportunity[]
 }
 
@@ -73,6 +85,7 @@ model Category {
   name  String
   slug  String @unique
   icon  String?
+
   opportunities Opportunity[]
   initiatives   Initiative[]
 }
@@ -88,20 +101,21 @@ model Opportunity {
   categoryId     String?
   category       Category? @relation(fields: [categoryId], references: [id])
   location       String?
-  city           String?
-  district       String?
+  city           String?   // governorate name (Yemen)
+  district       String?   // district name within the governorate
   isVirtual      Boolean  @default(false)
   startDate      DateTime?
   endDate        DateTime?
   skillsNeeded   String?
   capacity       Int      @default(0)
   imageUrl       String?
-  imageTitle     String?
-  imageCaption   String?
-  searchText     String?
-  status         String   @default("OPEN")
+  imageTitle     String?   // alt text (required when an image is set)
+  imageCaption   String?   // optional caption shown under the image
+  searchText     String?   // normalized lowercase text used by search
+  status         String   @default("OPEN") // DRAFT | OPEN | CLOSED | ARCHIVED
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+
   applications Application[]
 }
 
@@ -111,10 +125,11 @@ model Application {
   opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
   userId        String
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  status        String   @default("PENDING")
+  status        String   @default("PENDING") // PENDING | ACCEPTED | REJECTED | WITHDRAWN
   message       String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+
   @@unique([opportunityId, userId])
 }
 
@@ -127,19 +142,20 @@ model Initiative {
   categoryId  String?
   category    Category? @relation(fields: [categoryId], references: [id])
   location    String?
-  city        String?
-  district    String?
+  city        String?   // governorate name (Yemen)
+  district    String?   // district name within the governorate
   isVirtual   Boolean  @default(false)
   startDate   DateTime?
   endDate     DateTime?
   capacity    Int      @default(0)
   imageUrl    String?
-  imageTitle  String?
-  imageCaption String?
-  searchText  String?
-  status      String   @default("OPEN")
+  imageTitle  String?   // alt text (required when an image is set)
+  imageCaption String?  // optional caption shown under the image
+  searchText  String?   // normalized lowercase text used by search
+  status      String   @default("OPEN") // DRAFT | OPEN | CLOSED
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
   participants InitiativeParticipant[]
 }
 
@@ -149,28 +165,45 @@ model InitiativeParticipant {
   initiative   Initiative @relation(fields: [initiativeId], references: [id], onDelete: Cascade)
   userId       String
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  status       String   @default("PENDING")
+  status       String   @default("PENDING") // PENDING | ACCEPTED | WITHDRAWN
   createdAt    DateTime @default(now())
+
   @@unique([initiativeId, userId])
 }
 
 model Notification {
   id        String   @id @default(cuid())
+  // For direct (1:1) notifications this points to the recipient. For
+  // broadcast notifications (sent to a target audience) it is NULL and
+  // the per-user state lives in NotificationRecipient.
   userId    String?
   user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // The admin who sent a broadcast notification. NULL for system/direct
+  // notifications generated by the platform (e.g. verification result).
   sentById  String?
   sentBy    User?    @relation("NotificationSender", fields: [sentById], references: [id], onDelete: SetNull)
-  type      String
+  type      String // APPLICATION_RECEIVED | APPLICATION_STATUS | INITIATIVE_JOINED | VERIFICATION | SYSTEM | BROADCAST
   title     String
   body      String
   link      String?
+  // For broadcast notifications only:
+  //   ALL | ORGANIZATIONS | VOLUNTEERS | GOVERNORATE
   targetAudience      String  @default("ALL")
-  targetGovernorate   String?
+  targetGovernorate   String? // when targetAudience = GOVERNORATE
+  // For direct notifications only (the recipient's read state). For
+  // broadcast notifications this is always false and the per-user read
+  // state is stored in NotificationRecipient.isRead.
   isRead    Boolean  @default(false)
   createdAt DateTime @default(now())
+
   recipients NotificationRecipient[]
 }
 
+// ---------------------------------------------------------------------
+//  NotificationRecipient — per-user state for broadcast notifications.
+//  One row per (notification, user) pair. The unique constraint makes
+//  it idempotent: re-inserting the same pair fails silently.
+// ---------------------------------------------------------------------
 model NotificationRecipient {
   id             String   @id @default(cuid())
   notificationId String
@@ -180,6 +213,7 @@ model NotificationRecipient {
   isRead         Boolean  @default(false)
   readAt         DateTime?
   createdAt      DateTime @default(now())
+
   @@unique([notificationId, userId])
   @@index([userId, isRead])
 }
@@ -215,24 +249,38 @@ model AuditLog {
   createdAt DateTime @default(now())
 }
 
+// Verification workflow for organizations and volunteers.
+// Status: PENDING | APPROVED | REJECTED | NEEDS_INFO | REVOKED
+// One PENDING (or NEEDS_INFO) request per entity is enforced at the
+// application layer. `payload` is a JSON string with type-specific fields
+// (see lib/verification).
+// `rejectionCode` holds a structured reason code when status = REJECTED
+//   (unclear_document | data_mismatch | expired_document | other).
+// `rejectionReason` is the optional free-text reason that accompanies a
+//   REJECTED or REVOKED decision.
+// `infoMessage` holds the admin's message when status = NEEDS_INFO.
 model VerificationRequest {
   id              String   @id @default(cuid())
-  entityType      String
+  entityType      String   // ORGANIZATION | USER
   entityId        String
-  status          String   @default("PENDING")
-  payload         String
+  status          String   @default("PENDING") // PENDING | APPROVED | REJECTED | NEEDS_INFO | REVOKED
+  payload         String   // JSON: fullName, bio, documents[], ...
   rejectionReason String?
-  rejectionCode   String?
-  infoMessage     String?
+  rejectionCode   String?  // unclear_document | data_mismatch | expired_document | other
+  infoMessage     String?  // admin's message when status = NEEDS_INFO
   submittedById   String
   reviewedById    String?
   reviewedAt      DateTime?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+
   history         VerificationHistory[]
+
   @@index([entityType, entityId, status])
 }
 
+// Audit trail for every verification status transition. Keeps "who/when/
+// from→to/code/note" so admins can review the full history of a request.
 model VerificationHistory {
   id          String   @id @default(cuid())
   requestId   String
@@ -240,32 +288,44 @@ model VerificationHistory {
   actorId     String?
   fromStatus  String?
   toStatus    String
-  code        String?
-  note        String?
+  code        String? // rejection code if the transition is to REJECTED
+  note        String? // free-text reason / info message / note
   createdAt   DateTime @default(now())
+
   @@index([requestId])
 }
 
+// Gallery — tracks every image a user uploads so the Gallery Picker can
+// show their previously uploaded images across forms. Each upload records
+// the owner, URL, alt title, entity hint, and dimensions for the gallery grid.
 model Upload {
   id        String   @id @default(cuid())
   url       String
   title     String?
   userId    String
-  entity    String   @default("general")
+  entity    String   @default("general") // opportunity|initiative|organization|user|general
   bytes     Int?
   width     Int?
   height    Int?
   createdAt DateTime @default(now())
+
   @@index([userId])
 }
 
+// ---------------------------------------------------------------------
+//  SiteSettings — singleton row (always id = "default").
+//  Stores site-wide configuration: identity (name, browser title,
+//  description), favicon & OG image assets, social profile links, and
+//  the maintenance-mode toggle. Always read via lib/site-settings which
+//  caches by the "site-settings" tag so updates can bust it.
+// ---------------------------------------------------------------------
 model SiteSettings {
   id              String   @id @default("default")
   siteName        String   @default("مبادرتي")
   browserTitle    String   @default("مبادرتي — منصة التطوّع والمبادرات")
   description     String   @default("منصة عربية للتطوّع والمبادرات المجتمعية")
   faviconUrl      String?
-  faviconSizes    String?
+  faviconSizes    String?  // JSON array of generated sizes
   ogImageUrl      String?
   ogImageTitle    String?
   socialTwitter   String?
@@ -273,24 +333,31 @@ model SiteSettings {
   socialInstagram String?
   socialTelegram  String?
   maintenanceMode Boolean  @default(false)
-  maintenanceMsg  String?
+  maintenanceMsg  String?  // message shown on maintenance page
   updatedAt       DateTime @updatedAt
 }
 
+// ---------------------------------------------------------------------
+//  Banner — promotional / hero banners shown across the site.
+//  Position values: home_hero | top_bar | opportunities_page.
+//  Date range is optional; when both set, banner is only active in that
+//  window. sortOrder drives drag-to-reorder within a position.
+// ---------------------------------------------------------------------
 model Banner {
   id          String    @id @default(cuid())
   imageUrl    String
-  imageTitle  String?
+  imageTitle  String?   // alt text
   title       String?
   subtitle    String?
   linkUrl     String?
   linkLabel   String?
-  position    String    @default("home_hero")
+  position    String    @default("home_hero") // home_hero | top_bar | opportunities_page
   sortOrder   Int       @default(0)
   startDate   DateTime?
   endDate     DateTime?
   isActive    Boolean   @default(true)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+
   @@index([position, isActive, sortOrder])
 }
