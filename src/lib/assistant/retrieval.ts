@@ -6,6 +6,26 @@
 // =====================================================================
 
 import { db } from "@/lib/db";
+import { normalizeQuery } from "@/lib/search";
+import { classifyIntent, type Intent } from "./intent";
+
+export interface CategorySummary {
+  id: string;
+  name: string;
+  slug: string;
+  icon: string | null;
+}
+
+export interface AssistantContext {
+  opportunities: OpportunitySummary[];
+  initiatives: InitiativeSummary[];
+  organizations: OrganizationSummary[];
+  faqs: FaqSummary[];
+  categories: CategorySummary[];
+  totalOpportunities: number;
+  totalInitiatives: number;
+  intent: Intent;
+}
 
 export interface OpportunitySummary {
   id: string;
@@ -19,6 +39,7 @@ export interface OpportunitySummary {
   status: string;
   category: string | null;
   organization: string;
+  organizationVerified: boolean;
   href: string;
   imageUrl: string | null;
 }
@@ -52,22 +73,13 @@ export interface OrganizationSummary {
   href: string;
 }
 
-export interface AssistantContext {
-  opportunities: OpportunitySummary[];
-  initiatives: InitiativeSummary[];
-  organizations: OrganizationSummary[];
-  faqs: FaqSummary[];
-  totalOpportunities: number;
-  totalInitiatives: number;
-}
-
 const MAX_LIST = 6;
 
 // Arabic + English stopwords. Words we don't want to feed into a
 // contains() search because they would either return noise or nothing.
 const STOPWORDS = new Set<string>([
   // Arabic
-  "في","من","الى","إلى","على","عن","ما","ما هي","كيف","هل","ال","هو","هي","انا","أنا","نحن","انت","أنت","مع","او","أو","و","ثم","لكن","اي","أي","كل","بعض","هذا","هذه","ذلك","تلك","كثير","قليل","اليوم","الآن","بعد","قبل","كان","يكون","عند","لدي","لديك","لدينا","موجود","موجودة","متاح","متاحة","عندي","عندك","الي","أريد","اريد","احتاج","ممكن","يجب","سوف","سيتم","تم","حالياً","حاليا","الفرص","الفرصة","فرص","فرصة","تطوع","تطوّع","متطوع","متطوّع",
+  "في","من","الى","إلى","على","عن","ما","ما هي","كيف","هل","ال","هو","هي","انا","أنا","نحن","انت","أنت","مع","او","أو","و","ثم","لكن","اي","أي","كل","بعض","هذا","هذه","ذلك","تلك","كثير","قليل","اليوم","الآن","بعد","قبل","كان","يكون","عند","لدي","لديك","لدينا","موجود","موجودة","متاح","متاحة","عندي","عندك","الي","أريد","اريد","احتاج","ممكن","يجب","سوف","سيتم","تم","حالياً","حاليا","الفرص","الفرصة","فرص","فرصة","تطوع","تطوّع","متطوع","متطوّع","عايز","محتاج","ابغى","ود","ابي","اريده","ابيه","لو","سمحت","please","want","need","looking",
   // English
   "the","a","an","of","in","on","at","to","for","with","and","or","is","are","be","been","was","were","do","does","did","how","what","when","where","why","who","which","can","could","should","would","i","you","we","they","he","she","it","my","your","our","their","this","that","these","those","me","him","her","us","them","available","opportunity","opportunities","volunteer","volunteering",
 ]);
@@ -77,11 +89,22 @@ const STOPWORDS = new Set<string>([
  * punctuation, stopwords and very short tokens. Returns at most 6 tokens
  * to keep the contains() clause compact.
  */
+function normalizeArabic(s: string): string {
+  return s
+    .replace(/[\u064B-\u0652\u0670]/g, "")
+    .replace(/\u0640/g, "")
+    .replace(/[إأآا]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/^(ال|وال|بال|كال|فال|لل)/g, "")
+    .replace(/(ون|ين|ات|ية|ي|ة|ه)$/, "");
+}
+
 function extractKeywords(text: string): string[] {
   const tokens = text
     // Split on anything that's not a letter (Arabic or Latin) or digit.
     .split(/[^\p{L}\p{N}]+/u)
-    .map((t) => t.trim())
+    .map((t) => normalizeArabic(t.trim()))
     .filter((t) => t.length >= 3 && !STOPWORDS.has(t.toLowerCase()));
   // Deduplicate, keep order.
   const seen = new Set<string>();
@@ -115,11 +138,13 @@ export async function searchOpportunities(
     baseWhere.city = { contains: city.trim() };
   }
 
-  // Strategy 1: full query string contains.
+  // Strategy 1: full query string contains (normalized searchText + fields).
   if (trimmed) {
+    const nq = normalizeQuery(trimmed);
     const fullWhere = {
       ...baseWhere,
       OR: [
+        { searchText: { contains: nq } },
         { title: { contains: trimmed } },
         { description: { contains: trimmed } },
         { skillsNeeded: { contains: trimmed } },
@@ -140,12 +165,13 @@ export async function searchOpportunities(
     }
   }
 
-  // Strategy 2: per-keyword OR search.
+  // Strategy 2: per-keyword OR search (normalized).
   const keywords = extractKeywords(trimmed);
   if (keywords.length > 0) {
     const kwWhere = {
       ...baseWhere,
       OR: keywords.flatMap((k) => [
+        { searchText: { contains: normalizeQuery(k) } },
         { title: { contains: k } },
         { description: { contains: k } },
         { skillsNeeded: { contains: k } },
@@ -166,17 +192,10 @@ export async function searchOpportunities(
     }
   }
 
-  // Strategy 3: any open opportunity (latest first).
-  const [items, total] = await Promise.all([
-    db.opportunity.findMany({
-      where: baseWhere,
-      include: { organization: true, category: true },
-      orderBy: { createdAt: "desc" },
-      take: limit,
-    }),
-    db.opportunity.count({ where: baseWhere }),
-  ]);
-  return { items: items.map(toOppSummary), total };
+  // Strategy 3 removed: return empty to signal no match.
+  // The caller (buildAssistantContext / inference) will instruct the model
+  // to apologize clearly instead of returning unrelated opportunities.
+  return { items: [], total: 0 };
 }
 
 function toOppSummary(o: any): OpportunitySummary {
@@ -192,6 +211,7 @@ function toOppSummary(o: any): OpportunitySummary {
     status: o.status,
     category: o.category?.name ?? null,
     organization: o.organization?.name ?? "",
+    organizationVerified: o.organization?.verificationStatus === "APPROVED" || !!o.organization?.verified,
     href: `/opportunities/${o.id}`,
     imageUrl: o.imageUrl ?? null,
   };
@@ -253,17 +273,8 @@ export async function searchInitiatives(
     }
   }
 
-  // Strategy 3: any open initiative.
-  const [items, total] = await Promise.all([
-    db.initiative.findMany({
-      where: baseWhere,
-      include: { category: true },
-      orderBy: { createdAt: "desc" },
-      take: limit,
-    }),
-    db.initiative.count({ where: baseWhere }),
-  ]);
-  return { items: items.map(toInitSummary), total };
+  // Strategy 3 removed: return empty to signal no match.
+  return { items: [], total: 0 };
 }
 
 function toInitSummary(i: any): InitiativeSummary {
@@ -315,7 +326,7 @@ export async function searchOrganizations(
   };
 }
 
-export async function searchFaqs(query: string, limit = 4): Promise<FaqSummary[]> {
+export async function searchFaqs(query: string, limit = 8): Promise<FaqSummary[]> {
   const trimmed = query.trim();
   const where: Record<string, unknown> = { isActive: true };
   if (trimmed) {
@@ -337,6 +348,24 @@ export async function searchFaqs(query: string, limit = 4): Promise<FaqSummary[]
   }));
 }
 
+export async function searchCategories(query: string, limit = 4): Promise<CategorySummary[]> {
+  const trimmed = query.trim();
+  const where: Record<string, unknown> = {};
+  if (trimmed) {
+    where.OR = [
+      { name: { contains: trimmed } },
+      { slug: { contains: trimmed } },
+    ];
+  }
+  const cats = await db.category.findMany({ where, take: limit, orderBy: { name: "asc" } });
+  return cats.map((c: any) => ({
+    id: c.id,
+    name: c.name,
+    slug: c.slug,
+    icon: c.icon ?? null,
+  }));
+}
+
 /**
  * Build a compact, structured context payload that the AI model can reason
  * over. We deliberately serialize to a compact shape and avoid leaking
@@ -346,18 +375,30 @@ export async function buildAssistantContext(
   query: string,
   options?: { city?: string | null }
 ): Promise<AssistantContext> {
-  const [opps, initis, orgs, faqs] = await Promise.all([
-    searchOpportunities(query, options?.city),
-    searchInitiatives(query),
-    searchOrganizations(query),
-    searchFaqs(query),
+  const intent = classifyIntent(query);
+  const [opps, initis, orgs, faqs, cats] = await Promise.all([
+    intent === "opportunity" || intent === "general"
+      ? searchOpportunities(query, options?.city)
+      : { items: [], total: 0 },
+    intent === "initiative" || intent === "general"
+      ? searchInitiatives(query)
+      : { items: [], total: 0 },
+    intent === "organization" || intent === "general"
+      ? searchOrganizations(query)
+      : { items: [], total: 0 },
+    intent === "faq" || intent === "general"
+      ? searchFaqs(query)
+      : [],
+    searchCategories(query),
   ]);
   return {
     opportunities: opps.items,
     initiatives: initis.items,
     organizations: orgs.items,
     faqs,
+    categories: cats,
     totalOpportunities: opps.total,
     totalInitiatives: initis.total,
+    intent,
   };
 }
