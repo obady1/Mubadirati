@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateShort } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -44,7 +45,7 @@ export default function AdminMessagesPage() {
                     <p className="font-semibold">{m.subject}</p>
                     <p className="text-xs text-muted-foreground">{m.name} • <span dir="ltr">{m.email}</span></p>
                   </div>
-                  <span className="text-xs text-muted-foreground">{new Date(m.createdAt).toLocaleDateString("ar-EG")}</span>
+                  <span className="text-xs text-muted-foreground">{formatDateShort(m.createdAt)}</span>
                 </div>
                 <p className="text-sm text-muted-foreground leading-6 mt-2 p-3 bg-secondary/50 rounded-md">{m.message}</p>
               </CardContent>
