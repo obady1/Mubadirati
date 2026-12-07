@@ -2,13 +2,28 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { verifyPassword, setAuthCookie } from "@/lib/auth";
+import { consumeRateLimit } from "@/lib/assistant/security";
 
 const LoginSchema = z.object({
   email: z.string().email("بريد إلكتروني غير صالح"),
   password: z.string().min(1, "كلمة المرور مطلوبة"),
 });
 
+function getClientIp(req: NextRequest): string {
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) return xff.split(",")[0].trim();
+  return req.headers.get("x-real-ip") || "unknown";
+}
+
 export async function POST(req: NextRequest) {
+  // Rate limit per IP to slow brute-force / credential-stuffing attacks.
+  const rl = consumeRateLimit(`login:${getClientIp(req)}`);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: "محاولات كثيرة جداً، حاول بعد دقيقة" },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
   try {
     const body = await req.json();
     const parsed = LoginSchema.safeParse(body);
@@ -56,11 +71,13 @@ export async function POST(req: NextRequest) {
         city: user.city,
         bio: user.bio,
         avatarUrl: user.avatarUrl,
+        verificationStatus: user.verificationStatus,
         organization: user.organization
           ? {
               id: user.organization.id,
               name: user.organization.name,
               slug: user.organization.slug,
+              verificationStatus: user.organization.verificationStatus,
             }
           : null,
       },

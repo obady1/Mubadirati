@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { AssistantWidget } from "@/components/assistant/assistant-widget";
+import { getSiteSettings } from "@/lib/site-settings";
 
 const ibmArabic = IBM_Plex_Sans_Arabic({
   variable: "--font-ibm-arabic",
@@ -13,34 +14,74 @@ const ibmArabic = IBM_Plex_Sans_Arabic({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "مبادرتي — منصة التطوّع والمبادرات المجتمعية",
-  description:
-    "مبادرتي: منصة عربية مستقلة للتطوّع والمبادرات المجتمعية. ابحث عن فرص التطوّع، سجّل مؤسستك، أطلق مبادرتك الخاصة، وحقّق أثراً مستداماً في مجتمعك.",
-  keywords: [
-    "مبادرتي",
-    "تطوع",
-    "مبادرات",
-    "تبرع",
-    "عمل خيري",
-    "منصة تطوع",
-    "فرص تطوعية",
-  ],
-  authors: [{ name: "Mubadirati" }],
-  icons: {
-    icon: "/favicon.svg",
-  },
-  openGraph: {
-    title: "مبادرتي — منصة التطوّع والمبادرات",
-    description:
-      "منصة عربية مستقلة للتطوّع والمبادرات المجتمعية. ابحث عن فرص التطوّع، سجّل مؤسستك، أطلق مبادرتك الخاصة.",
-    siteName: "مبادرتي",
+// Build the metadata from the cached SiteSettings row. The cache is
+// tagged "site-settings" so admin updates (which call revalidateTag)
+// are reflected on the next request.
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSiteSettings();
+
+  // Build icons from faviconUrl + faviconSizes (JSON array of ints).
+  let icons: Metadata["icons"] = { icon: "/favicon.svg" };
+  if (settings.faviconUrl) {
+    const sizes: number[] = settings.faviconSizes
+      ? (() => {
+          try {
+            const arr = JSON.parse(settings.faviconSizes);
+            return Array.isArray(arr) ? arr.filter((n) => typeof n === "number") : [];
+          } catch {
+            return [];
+          }
+        })()
+      : [];
+    const iconLinks = sizes.map((s) => ({
+      url: `${settings.faviconUrl}-${s}.png`,
+      sizes: `${s}x${s}`,
+      type: "image/png",
+    }));
+    // 180 is reserved for apple-touch-icon (no sizes attr).
+    const apple = iconLinks.find((l) => l.sizes === "180x180");
+    const regular = iconLinks.filter((l) => l.sizes !== "180x180");
+    icons = {
+      icon: regular.length ? regular : "/favicon.svg",
+      apple: apple ? apple.url : undefined,
+    };
+  }
+
+  const openGraph: Metadata["openGraph"] = {
+    title: settings.browserTitle,
+    description: settings.description,
+    siteName: settings.siteName,
     type: "website",
     locale: "ar_AR",
-  },
-};
+  };
+  if (settings.ogImageUrl) {
+    openGraph.images = [
+      {
+        url: settings.ogImageUrl,
+        alt: settings.ogImageTitle || settings.siteName,
+      },
+    ];
+  }
 
-export default function RootLayout({
+  return {
+    title: settings.browserTitle,
+    description: settings.description,
+    keywords: [
+      "مبادرتي",
+      "تطوع",
+      "مبادرات",
+      "تبرع",
+      "عمل خيري",
+      "منصة تطوع",
+      "فرص تطوعية",
+    ],
+    authors: [{ name: settings.siteName }],
+    icons,
+    openGraph,
+  };
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;

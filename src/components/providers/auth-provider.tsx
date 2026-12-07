@@ -13,15 +13,19 @@ export interface AuthUser {
   id: string;
   email: string;
   name: string;
-  role: "VOLUNTEER" | "ORG_ADMIN" | "ADMIN";
+  role: "VOLUNTEER" | "ORG_ADMIN" | "ADMIN" | "SUPER_ADMIN";
   phone?: string | null;
   city?: string | null;
   bio?: string | null;
   avatarUrl?: string | null;
+  avatarTitle?: string | null;
+  avatarCaption?: string | null;
+  verificationStatus?: string | null;
   organization?: {
     id: string;
     name: string;
     slug: string;
+    verificationStatus?: string | null;
   } | null;
 }
 
