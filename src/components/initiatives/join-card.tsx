@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { formatDate } from "@/lib/datetime";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,11 +53,7 @@ function Row({
 const fmtDate = (d: string | Date | null) => {
   if (!d) return null;
   try {
-    return new Date(d).toLocaleDateString("ar-EG", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
+    return formatDate(d);
   } catch {
     return null;
   }
@@ -188,13 +185,13 @@ export function JoinCard({
           <Row
             icon={<Users className="h-4 w-4" />}
             label="المشاركون"
-            value={`${participantsCount} متطوع`}
+            value={`${participantsCount} متطوع`
           />
           {capacity > 0 && (
             <Row
               icon={<UserCheck className="h-4 w-4" />}
               label="السعة"
-              value={`${capacity} متطوع`}
+              value={`${capacity} متطوع`
             />
           )}
           {isVirtual ? (
