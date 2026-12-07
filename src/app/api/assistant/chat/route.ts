@@ -25,6 +25,9 @@ import {
 import { buildAssistantContext } from "@/lib/assistant/retrieval";
 import { generateReply } from "@/lib/assistant/inference";
 import { detectLanguage } from "@/lib/assistant/language";
+import { classifyIntent } from "@/lib/assistant/intent";
+import { generateSuggestions } from "@/lib/assistant/suggestions";
+import { validateGrounding } from "@/lib/assistant/validate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,6 +46,7 @@ function newSessionId(): string {
 }
 
 export async function POST(req: NextRequest) {
+  const startTime = Date.now();
   let body: any;
   try {
     body = await req.json();
@@ -91,6 +95,7 @@ export async function POST(req: NextRequest) {
 
   // Build real DB context for the query.
   const ctx = await buildAssistantContext(message, { city: user?.city ?? null });
+  const intent = classifyIntent(message);
 
   const history = recentHistory(sessionId, 8);
   const result = await generateReply({
@@ -107,15 +112,43 @@ export async function POST(req: NextRequest) {
   appendTurn(sessionId, "user", message);
   appendTurn(sessionId, "assistant", result.reply);
 
+  // Grounding validation: check for potential hallucination.
+  const grounding = validateGrounding(result.reply, ctx);
+  if (!grounding.valid) {
+    console.warn("[assistant] potential hallucination:", grounding.hallucinated);
+  }
+
+  // Structured logging.
+  const endTime = Date.now();
+  console.log(JSON.stringify({
+    ts: new Date().toISOString(),
+    sessionId,
+    messageLength: message.length,
+    intent,
+    retrievalCounts: {
+      opportunities: ctx.opportunities.length,
+      initiatives: ctx.initiatives.length,
+      organizations: ctx.organizations.length,
+      faqs: ctx.faqs.length,
+    },
+    replyLength: result.reply.length,
+    fallbackUsed: !result.finishReason,
+    injectionDetected: injection,
+    groundingValid: grounding.valid,
+    latencyMs: endTime - startTime,
+  }));
+
   return NextResponse.json({
     reply: result.reply,
     sessionId,
     lang: result.lang,
+    suggestions: generateSuggestions(intent, ctx, result.lang),
     // Lightweight debug metadata for the client; no PII.
     meta: {
       opportunitiesFound: ctx.opportunities.length,
       totalOpportunities: ctx.totalOpportunities,
       injectionDetected: injection,
+      intent,
     },
   });
 }

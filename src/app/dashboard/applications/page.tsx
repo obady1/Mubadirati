@@ -1,7 +1,9 @@
 "use client";
 
+import { formatDateShort } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/providers/auth-provider";
+import { VerifiedBadge } from "@/components/verified-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -110,7 +112,7 @@ export default function ApplicationsPage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <Badge variant={statusVariant(a.status)}>{statusLabel(a.status)}</Badge>
-                      <span className="text-xs text-muted-foreground">{new Date(a.createdAt).toLocaleDateString("ar-EG")}</span>
+                      <span className="text-xs text-muted-foreground">{formatDateShort(a.createdAt)}</span>
                     </div>
                     <Link href={`/opportunities/${a.opportunity.id}`} className="font-semibold hover:underline">
                       {a.opportunity.title}
@@ -118,7 +120,10 @@ export default function ApplicationsPage() {
                     <p className="text-xs text-muted-foreground mt-1">{a.opportunity.organization.name}</p>
                     {tab === "received" && a.user && (
                       <div className="mt-3 p-3 rounded-md bg-secondary/50 text-sm">
-                        <p className="font-medium">{a.user.name}</p>
+                        <p className="font-medium flex items-center gap-1">
+                          {a.user.name}
+                          {a.user.verificationStatus === "APPROVED" && <VerifiedBadge size={15} />}
+                        </p>
                         <p className="text-xs text-muted-foreground">{a.user.email}</p>
                         {a.user.phone && <p className="text-xs text-muted-foreground">📞 {a.user.phone}</p>}
                         {a.user.city && <p className="text-xs text-muted-foreground">📍 {a.user.city}</p>}
