@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateShort } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -74,7 +75,7 @@ export default function AdminOrganizationsPage() {
                     <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
                       {o.city && <span>📍 {o.city}</span>}
                       <span>🤝 {o._count.opportunities} فرصة</span>
-                      <span>📅 {new Date(o.createdAt).toLocaleDateString("ar-EG")}</span>
+                      <span>📅 {formatDateShort(o.createdAt)}</span>
                     </div>
                   </div>
                   <Button
