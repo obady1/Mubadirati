@@ -23,31 +23,20 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import sharp from "sharp";
-import { promises as fs } from "fs";
-import path from "path";
 import { getCurrentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { uploadImage } from "@/lib/storage";
 import {
   ALLOWED_MIME,
   MAX_UPLOAD_BYTES,
-  generateUploadFilename,
   extFromMime,
 } from "@/lib/images";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads");
-const PUBLIC_PREFIX = "/uploads";
 const MAX_DIMENSION = 1280;
 const QUALITY = 78;
-
-async function ensureUploadDir() {
-  try {
-    await fs.mkdir(UPLOAD_DIR, { recursive: true });
-  } catch {
-    /* already exists */
-  }
-}
 
 export async function POST(req: NextRequest) {
   // Auth: any logged-in user can upload. We never trust client-provided
@@ -95,8 +84,6 @@ export async function POST(req: NextRequest) {
   const rawBuf = Buffer.from(await file.arrayBuffer());
 
   try {
-    await ensureUploadDir();
-
     // Use sharp's metadata as a strict validator: if the buffer isn't
     // a real decodable image, sharp will throw and we reject.
     const meta = await sharp(rawBuf).metadata();
@@ -105,38 +92,55 @@ export async function POST(req: NextRequest) {
     }
 
     // Decide output format: prefer webp (smaller, modern), fall back
-    // to the original format for animated gifs (sharp can't transcode
-    // animation to webp reliably without extra work).
+    // to the original format for animated gifs.
     const useWebp = meta.format !== "gif";
     const outExt = useWebp ? "webp" : extFromMime(mime);
-    const filename = generateUploadFilename(entity, outExt);
-    const dest = path.join(UPLOAD_DIR, filename);
 
     let pipeline = sharp(rawBuf, { failOn: "truncated" })
-      .rotate() // honor EXIF orientation
+      .rotate()
       .resize({
         width: MAX_DIMENSION,
         height: MAX_DIMENSION,
         fit: "inside",
         withoutEnlargement: true,
       });
-
     if (useWebp) {
       pipeline = pipeline.webp({ quality: QUALITY, effort: 4 });
     } else {
-      // For animated gif we just clone the original frames.
       pipeline = pipeline.gif();
     }
 
-    await pipeline.toFile(dest);
+    // Optimize to a buffer, then hand to the storage abstraction
+    // (Supabase when configured, local filesystem otherwise).
+    const optimizedBuf = await pipeline.toBuffer();
+    const result = await uploadImage(optimizedBuf, entity, outExt);
 
-    const url = `${PUBLIC_PREFIX}/${filename}`;
+    // Track the upload in the gallery table so the user can reuse it
+    // later via the Gallery Picker. Non-fatal: if the DB insert fails
+    // (e.g. schema not yet pushed), we still return the successful upload.
+    try {
+      await db.upload.create({
+        data: {
+          url: result.url,
+          title: String(form.get("title") || "").slice(0, 80) || null,
+          userId: user.id,
+          entity,
+          bytes: result.bytes,
+          width: meta.width ?? null,
+          height: meta.height ?? null,
+        },
+      });
+    } catch (e) {
+      console.error("[uploads] gallery record failed (non-fatal):", e);
+    }
+
     return NextResponse.json({
-      url,
+      url: result.url,
       width: meta.width,
       height: meta.height,
-      bytes: rawBuf.length,
+      bytes: result.bytes,
       optimized: true,
+      provider: result.provider,
     });
   } catch (err) {
     console.error("[uploads] sharp error:", err);
@@ -147,12 +151,35 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// Optional: GET returns the public upload root (no listing — security).
+// GET — list the current user's previously uploaded images (for the
+// Gallery Picker). Returns the most recent 60 uploads, newest first.
 export async function GET() {
+  let user;
+  try {
+    user = await getCurrentUser();
+  } catch {
+    user = null;
+  }
+  if (!user) {
+    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  }
+  const items = await db.upload.findMany({
+    where: { userId: user.id },
+    orderBy: { createdAt: "desc" },
+    take: 60,
+    select: {
+      id: true,
+      url: true,
+      title: true,
+      entity: true,
+      bytes: true,
+      width: true,
+      height: true,
+      createdAt: true,
+    },
+  });
   return NextResponse.json({
-    ok: true,
-    endpoint: "/api/uploads",
-    method: "POST",
+    items,
     accept: ALLOWED_MIME,
     maxBytes: MAX_UPLOAD_BYTES,
   });
