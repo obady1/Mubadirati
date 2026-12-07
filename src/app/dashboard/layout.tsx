@@ -8,13 +8,14 @@ import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { LayoutDashboard, HandHeart, Building2, Sprout, User, Inbox, FileText } from "lucide-react";
+import { LayoutDashboard, HandHeart, Building2, Sprout, User, Inbox, FileText, ShieldCheck } from "lucide-react";
 
 const volunteerNav = [
   { href: "/dashboard", label: "نظرة عامة", icon: LayoutDashboard },
   { href: "/dashboard/applications", label: "تقديماتي", icon: Inbox },
   { href: "/initiatives/new", label: "مبادرة جديدة", icon: Sprout },
   { href: "/dashboard/profile", label: "ملفي", icon: User },
+  { href: "/dashboard/verification", label: "حسابي", icon: ShieldCheck },
 ];
 
 const orgNav = [
@@ -23,7 +24,8 @@ const orgNav = [
   { href: "/dashboard/opportunities/new", label: "نشر فرصة", icon: FileText },
   { href: "/dashboard/applications", label: "المتقدّمون", icon: Inbox },
   { href: "/dashboard/organization", label: "ملف المؤسسة", icon: Building2 },
-  { href: "/dashboard/profile", label: "حسابي", icon: User },
+  { href: "/dashboard/profile", label: "بياناتي", icon: User },
+  { href: "/dashboard/verification", label: "حسابي", icon: ShieldCheck },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {

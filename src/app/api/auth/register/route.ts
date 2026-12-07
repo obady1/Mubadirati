@@ -5,11 +5,12 @@ import {
   hashPassword,
   setAuthCookie,
 } from "@/lib/auth";
+import { consumeRateLimit } from "@/lib/assistant/security";
 
 const RegisterSchema = z.object({
   name: z.string().min(2, "الاسم قصير جداً"),
   email: z.string().email("بريد إلكتروني غير صالح"),
-  password: z.string().min(6, "كلمة المرور يجب أن تكون 6 أحرف على الأقل"),
+  password: z.string().min(8, "كلمة المرور يجب أن تكون 8 أحرف على الأقل"),
   phone: z.string().optional(),
   city: z.string().optional(),
   role: z.enum(["VOLUNTEER", "ORG_ADMIN"]),
@@ -25,7 +26,21 @@ function slugify(text: string): string {
     .toLowerCase();
 }
 
+function getClientIp(req: NextRequest): string {
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) return xff.split(",")[0].trim();
+  return req.headers.get("x-real-ip") || "unknown";
+}
+
 export async function POST(req: NextRequest) {
+  // Rate limit per IP to slow automated account creation and email enumeration.
+  const rl = consumeRateLimit(`register:${getClientIp(req)}`);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: "محاولات كثيرة جداً، حاول بعد دقيقة" },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
   try {
     const body = await req.json();
     const parsed = RegisterSchema.safeParse(body);
@@ -67,7 +82,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    let organization = null;
+    let organization: { id: string; name: string; slug: string; verificationStatus: string | null } | null = null;
     if (data.role === "ORG_ADMIN" && data.organizationName) {
       let slug = slugify(data.organizationName);
       const exists = await db.organization.findUnique({ where: { slug } });
@@ -79,6 +94,7 @@ export async function POST(req: NextRequest) {
           city: data.organizationCity ?? data.city ?? null,
           ownerId: user.id,
         },
+        select: { id: true, name: true, slug: true, verificationStatus: true },
       });
     }
 
@@ -98,8 +114,9 @@ export async function POST(req: NextRequest) {
         role: user.role,
         phone: user.phone,
         city: user.city,
+        verificationStatus: user.verificationStatus,
         organization: organization
-          ? { id: organization.id, name: organization.name, slug: organization.slug }
+          ? { id: organization.id, name: organization.name, slug: organization.slug, verificationStatus: organization.verificationStatus }
           : null,
       },
     });
