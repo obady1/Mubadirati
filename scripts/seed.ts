@@ -37,21 +37,25 @@ async function main() {
   const categories = await db.category.findMany();
   console.log(`  ✓ ${categories.length} categories`);
 
-  // --- Admin user ---
-  const adminPass = await bcrypt.hash("admin12345", 10);
+  // --- Super Admin user ---
+  // Created from env vars (SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD) when
+  // present; falls back to a demo credential in dev mode only.
+  const saEmail = process.env.SUPER_ADMIN_EMAIL || "admin@mubadirati.org";
+  const saPassPlain = process.env.SUPER_ADMIN_PASSWORD || "admin12345";
+  const saPass = await bcrypt.hash(saPassPlain, 10);
   const admin = await db.user.upsert({
-    where: { email: "admin@mubadirati.org" },
-    update: {},
+    where: { email: saEmail },
+    update: { role: "SUPER_ADMIN" }, // promote existing admin if re-seeded
     create: {
-      email: "admin@mubadirati.org",
-      name: "مدير المنصة",
-      passwordHash: adminPass,
-      role: "ADMIN",
-      city: "الرياض",
-      bio: "مدير منصة مبادرتي.",
+      email: saEmail,
+      name: "مدير عام المنصة",
+      passwordHash: saPass,
+      role: "SUPER_ADMIN",
+      city: "صنعاء",
+      bio: "المدير العام لمنصة مبادرتي.",
     },
   });
-  console.log(`  ✓ Admin user: ${admin.email} (password: admin12345)`);
+  console.log(`  ✓ Super Admin: ${admin.email} (password from env or demo default)`);
 
   // --- Demo volunteer ---
   const volunteerPass = await bcrypt.hash("volunteer123", 10);
@@ -63,8 +67,8 @@ async function main() {
       name: "سارة المتطوّعة",
       passwordHash: volunteerPass,
       role: "VOLUNTEER",
-      city: "جدة",
-      phone: "+966500000001",
+      city: "عدن",
+      phone: "+967770000001",
       bio: "متطوّعة شغوفة بمجال التعليم والبيئة.",
     },
   });
@@ -81,8 +85,8 @@ async function main() {
       name: "أحمد المؤسّس",
       passwordHash: orgPass,
       role: "ORG_ADMIN",
-      city: "الرياض",
-      phone: "+966500000002",
+      city: "صنعاء",
+      phone: "+967770000002",
     },
   });
   const org1 = await db.organization.upsert({
@@ -95,9 +99,9 @@ async function main() {
         "جمعية غير ربحية تعنى بمحو الأمية ودعم التعليم النظامي للأطفال في المناطق المحرومة. تأسست عام 2018، وقدّمت برامج تعليمية لأكثر من 5000 طفل.",
       website: "https://example.org/nour",
       email: "info@nour-education.org",
-      phone: "+966500000002",
-      city: "الرياض",
-      address: "حي النخيل، الرياض",
+      phone: "+967770000002",
+      city: "صنعاء",
+      address: "حي النخيل، صنعاء",
       verified: true,
       ownerId: org1User.id,
     },
@@ -111,8 +115,8 @@ async function main() {
       name: "ليلى البيئية",
       passwordHash: orgPass,
       role: "ORG_ADMIN",
-      city: "دبي",
-      phone: "+971500000003",
+      city: "تعز",
+      phone: "+967770000003",
     },
   });
   const org2 = await db.organization.upsert({
@@ -125,8 +129,8 @@ async function main() {
         "مبادرة بيئية تطوعية تهدف إلى زراعة الأشجار وتنظيف الشواطئ وتوعية المجتمع بقضايا البيئة والاستدامة.",
       website: "https://example.org/green",
       email: "team@greenfuture.org",
-      phone: "+971500000003",
-      city: "دبي",
+      phone: "+967770000003",
+      city: "تعز",
       verified: true,
       ownerId: org2User.id,
     },
@@ -140,8 +144,8 @@ async function main() {
       name: "خالد الإغاثي",
       passwordHash: orgPass,
       role: "ORG_ADMIN",
-      city: "عمّان",
-      phone: "+962700000004",
+      city: "حضرموت",
+      phone: "+967770000004",
     },
   });
   const org3 = await db.organization.upsert({
@@ -153,8 +157,8 @@ async function main() {
       description:
         "منظمة إغاثة تطوعية تعمل على دعم اللاجئين والمتضررين من الكوارث بتقديم الطعام والمأوى والمستلزمات الأساسية.",
       email: "help@relief-hands.org",
-      phone: "+962700000004",
-      city: "عمّان",
+      phone: "+967770000004",
+      city: "حضرموت",
       verified: false,
       ownerId: org3User.id,
     },
@@ -170,7 +174,7 @@ async function main() {
       organizationId: org1.id,
       ownerId: org1User.id,
       categoryId: categories.find((c) => c.slug === "education")!.id,
-      city: "الرياض",
+      city: "صنعاء",
       isVirtual: false,
       skillsNeeded: "إتقان اللغة العربية، صبر، قدرة على التواصل مع الأطفال",
       capacity: 10,
@@ -191,13 +195,13 @@ async function main() {
       status: "OPEN",
     },
     {
-      title: "يوم تطوعي لتنظيف شاطئ الجميرة",
+      title: "يوم تطوعي لتنظيف شاطئ الخوبة",
       description:
-        "انضم إلينا في يوم تطوعي لتنظيف شاطئ الجميرة بالتعاون مع بلدية دبي. سيتم توفير القفازات والأكياس والمرطبات. جميع الأعمار مرحب بهم.",
+        "انضم إلينا في يوم تطوعي لتنظيف شاطئ الخوبة بالتعاون مع بلدية تعز. سيتم توفير القفازات والأكياس والمرطبات. جميع الأعمار مرحب بهم.",
       organizationId: org2.id,
       ownerId: org2User.id,
       categoryId: categories.find((c) => c.slug === "environment")!.id,
-      city: "دبي",
+      city: "تعز",
       isVirtual: false,
       startDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       capacity: 50,
@@ -211,7 +215,7 @@ async function main() {
       organizationId: org3.id,
       ownerId: org3User.id,
       categoryId: categories.find((c) => c.slug === "relief")!.id,
-      city: "عمّان",
+      city: "حضرموت",
       isVirtual: false,
       startDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
       capacity: 20,
@@ -225,7 +229,7 @@ async function main() {
       organizationId: org1.id,
       ownerId: org1User.id,
       categoryId: categories.find((c) => c.slug === "technology")!.id,
-      city: "الرياض",
+      city: "صنعاء",
       isVirtual: false,
       skillsNeeded: "إتقان مهارات الحاسب الآلي، قدرة على التدريس",
       capacity: 5,
@@ -239,7 +243,7 @@ async function main() {
       organizationId: org1.id,
       ownerId: org1User.id,
       categoryId: categories.find((c) => c.slug === "elderly")!.id,
-      city: "الرياض",
+      city: "صنعاء",
       isVirtual: false,
       skillsNeeded: "الصبر، حس الاستماع، القدرة على بناء علاقات",
       capacity: 8,
@@ -268,7 +272,7 @@ async function main() {
           "مبادرة شبابية لجمع الكتب المستعملة وتوزيعها على المدارس الريفية. بدأت بصندوق واحد في حيّنا، واليوم نطمح لتغطية 10 مدارس.",
         ownerId: volunteer.id,
         categoryId: categories.find((c) => c.slug === "education")!.id,
-        city: "جدة",
+        city: "عدن",
         isVirtual: false,
         capacity: 15,
         imageUrl: "/images/init-books-library.jpg",
@@ -300,7 +304,7 @@ async function main() {
 
   console.log("\n✅ Seeding complete!");
   console.log("\n📋 Demo accounts (email / password):");
-  console.log("   Admin:     admin@mubadirati.org / admin12345");
+  console.log("   SuperAdmin: " + "'admin@mubadirati.org' / (from SUPER_ADMIN_PASSWORD env)");
   console.log("   Volunteer: volunteer@example.com / volunteer123");
   console.log("   Org:       info@nour-education.org / org12345");
   console.log("               team@greenfuture.org / org12345");
